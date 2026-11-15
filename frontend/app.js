@@ -1,4 +1,4 @@
-/* K8s SRE Copilot web UI.
+/* K8s SRE Query web UI.
  *
  * Talks to the FastAPI service over HTTP rather than holding any pipeline state
  * of its own - the approval gate depends on both sides sharing one
@@ -9,7 +9,7 @@
  * window.RAG_API_BASE before this script to point it elsewhere (the API needs
  * CORS enabled for that).
  */
-(function () {
+(function (global) {
   "use strict";
 
   var API_BASE = window.RAG_API_BASE || "";
@@ -23,8 +23,6 @@
     "What does the change control policy require before draining nodes?",
   ];
 
-  // USWDS has no emoji vocabulary; status reads as a tag with a real word, so
-  // it survives greyscale printing and a screen reader.
   var STATUS = {
     allow: { label: "Pass", tag: "usa-tag--success" },
     redact: { label: "Redacted", tag: "usa-tag--info" },
@@ -74,10 +72,13 @@
   }
 
   function setHtml(node, content) {
+    if (!node) return;
     node.innerHTML = String(content);
+    attachCodeCopyButtons(node);
   }
 
   function show(node, visible) {
+    if (!node) return;
     node.classList.toggle("hidden", !visible);
   }
 
@@ -123,6 +124,74 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload || {}),
     });
+  }
+
+  // ------------------------------------------------------------- code copy
+
+  function attachCodeCopyButtons(container) {
+    if (!container || !container.querySelectorAll) return;
+    container.querySelectorAll("pre").forEach(function (pre) {
+      if (pre.querySelector(".code-copy-btn")) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "code-copy-btn";
+      btn.setAttribute("aria-label", "Copy code");
+      btn.innerHTML = '<svg class="icon icon-xs" aria-hidden="true"><use href="#icon-copy"></use></svg> <span>Copy</span>';
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var code = pre.querySelector("code") ? pre.querySelector("code").innerText : pre.innerText;
+        navigator.clipboard.writeText(code).then(function () {
+          btn.innerHTML = '<svg class="icon icon-xs" aria-hidden="true"><use href="#icon-check"></use></svg> <span>Copied!</span>';
+          setTimeout(function () {
+            btn.innerHTML = '<svg class="icon icon-xs" aria-hidden="true"><use href="#icon-copy"></use></svg> <span>Copy</span>';
+          }, 1500);
+        });
+      });
+      pre.style.position = "relative";
+      pre.appendChild(btn);
+    });
+  }
+
+  // ----------------------------------------------------------- RCA parser
+
+  function renderRcaOrMarkdown(answerText) {
+    if (!answerText) return safe("");
+    // Check if the text contains ### headings
+    var rcaHeadingRegex = /(?:^|\n)###\s+([^\n]+)\n([\s\S]*?)(?=(?:\n###\s+[^\n]+)|$)/g;
+    var firstMatch = rcaHeadingRegex.exec(answerText);
+    if (!firstMatch) {
+      // Non-troubleshooting answer, extractive answer, or blocked fallback
+      return safe(md.render(answerText));
+    }
+
+    // Split on ### headings client-side and render each as a titled panel without changing any text
+    rcaHeadingRegex.lastIndex = 0;
+    var sectionsHtml = [];
+    var firstIdx = answerText.indexOf("### ");
+    if (firstIdx > 0) {
+      var intro = answerText.slice(0, firstIdx).trim();
+      if (intro) {
+        sectionsHtml.push(html`<div class="rca-prologue">${safe(md.render(intro))}</div>`);
+      }
+    }
+
+    var match;
+    while ((match = rcaHeadingRegex.exec(answerText)) !== null) {
+      var headingTitle = match[1].trim();
+      var headingBody = match[2].trim();
+      var renderedBody = safe(md.render(headingBody));
+      sectionsHtml.push(html`
+        <div class="rca-section-card">
+          <div class="rca-section-header">
+            <span class="rca-section-icon" aria-hidden="true">›</span>
+            <h3 class="rca-section-title">${headingTitle}</h3>
+          </div>
+          <div class="rca-section-body prose">${renderedBody}</div>
+        </div>
+      `);
+    }
+
+    return html`<div class="rca-container">${sectionsHtml}</div>`;
   }
 
   // ----------------------------------------------------------------- pieces
@@ -333,7 +402,7 @@
           <p class="usa-alert__heading">Request blocked</p>
           <p>${payload.answer}</p>
         </div>`
-      : safe(md.render(payload.answer));
+      : renderRcaOrMarkdown(payload.answer);
 
     var pills = [
       html`<span class="usa-tag">route <code>${payload.route}</code></span>`,
@@ -447,6 +516,11 @@
       metaBadges.push(html`<span class="badge muted">Hash: <code>${sql.sql_hash.slice(0, 10)}…</code></span>`);
     }
 
+    var isDemo = Boolean(global.__RAG_DEMO_ACTIVE__);
+    var demoNotice = isDemo
+      ? html`<div class="demo-tag" style="margin-bottom: 8px;">Simulated (demo): no SQL was executed</div>`
+      : "";
+
     var metaBlock = metaBadges.length
       ? html`<div class="approval-meta" style="margin: 8px 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px;">${metaBadges}</div>`
       : "";
@@ -457,6 +531,7 @@
         <div class="usa-alert usa-alert--warning">
           <p class="usa-alert__heading">Approval required</p>
           <p>This question needs a database query. It will not run until you approve it.</p>
+          ${demoNotice}
           ${metaBlock}
           <pre><code class="language-sql">${sql.sql || "(no query)"}</code></pre>
           ${rationale}
@@ -498,7 +573,7 @@
 
   function scrollDown() {
     var scroller = $("scroller");
-    scroller.scrollTop = scroller.scrollHeight;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
 
   /** True when the user has the "With LLM" mode selected. Defaults to true if
@@ -639,16 +714,31 @@
   function labHit(hit, index, authoritative, reranked) {
     var retrieval = html`retrieval <b>${hit.retrieval_score.toFixed(3)}</b>`;
     var score;
-    var origRank = (hit.retrieval_rank !== undefined && hit.retrieval_rank !== null)
-      ? html`<span class="orig-rank" style="color: var(--base-dark); font-size: 13px;">(orig rank #${hit.retrieval_rank})</span>`
-      : "";
+
+    var rankMovementHtml = "";
+    if (hit.retrieval_rank !== undefined && hit.retrieval_rank !== null) {
+      var origRank = hit.retrieval_rank;
+      var finalPos = index + 1;
+      var diff = origRank - finalPos;
+      var moveTag = "";
+      if (reranked && authoritative) {
+        if (diff > 0) {
+          moveTag = html` · <span class="text-success font-bold font-mono">▲ +${diff} (derived)</span>`;
+        } else if (diff < 0) {
+          moveTag = html` · <span class="text-critical font-bold font-mono">▼ ${diff} (derived)</span>`;
+        } else {
+          moveTag = html` · <span class="text-muted font-mono">= 0 (derived)</span>`;
+        }
+      }
+      rankMovementHtml = html`<span class="orig-rank font-mono" style="font-size: 13px;">(orig rank #${origRank}${moveTag})</span>`;
+    }
 
     if (!reranked || hit.rerank_score === null || hit.rerank_score === undefined) {
       score = retrieval;
     } else if (authoritative) {
-      score = html`rerank <b>${hit.rerank_score.toFixed(3)}</b> · retrieval ${hit.retrieval_score.toFixed(3)} ${origRank}`;
+      score = html`rerank <b>${hit.rerank_score.toFixed(3)}</b> · retrieval ${hit.retrieval_score.toFixed(3)} ${rankMovementHtml}`;
     } else {
-      score = html`${retrieval} · rerank ${hit.rerank_score.toFixed(3)} (not used for ordering) ${origRank}`;
+      score = html`${retrieval} · rerank ${hit.rerank_score.toFixed(3)} (not used for ordering) ${rankMovementHtml}`;
     }
 
     var title = html`<span class="hit-title">
@@ -685,7 +775,7 @@
     var displayedCount = result.result_count !== undefined ? result.result_count : result.results.length;
     var modeBadge = fusion ? `${mode} (${fusion})` : mode;
     var categoryBadge = result.category
-      ? html`<span class="usa-tag" style="background: var(--accent-light, #e0f2fe); color: var(--accent-dark, #0369a1);">Category: ${result.category}</span>`
+      ? html`<span class="usa-tag" style="background: var(--muted-bg); color: var(--text);">Category: ${result.category}</span>`
       : "";
 
     parts.push(
@@ -764,9 +854,17 @@
       .then(function (health) {
         configureModeControls(health.llm_mode === "live");
         var tag = health.status === "ok" ? "usa-tag--success" : "usa-tag--warning";
-        // Retrieval can be perfectly healthy with no model configured. Saying so
-        // once, up front, is the difference between a working offline mode and a
-        // UI that looks broken.
+        var isDemo = Boolean(global.__RAG_DEMO_ACTIVE__);
+        var originText = isDemo ? "DEMO MODE (Isolated)" : (API_BASE || window.location.origin);
+
+        // Update persistent header badge
+        var headerStatusEl = $("system-header-status");
+        if (headerStatusEl) {
+          headerStatusEl.innerHTML = isDemo
+            ? '<span class="status-badge badge-demo">● DEMO MODE</span>'
+            : `<span class="status-badge badge-live">● LIVE (${esc(originText)})</span>`;
+        }
+
         var offline =
           health.llm_mode === "offline"
             ? html`<div class="usa-alert usa-alert--warning">
@@ -776,7 +874,7 @@
                 enable generation.</p>
               </div>`
             : "";
-        var features = Object.keys(health.features).map(function (name) {
+        var features = Object.keys(health.features || {}).map(function (name) {
           var on = health.features[name];
           return html`<li class="${on ? "on" : "off"}">
             <span class="mark" aria-hidden="true">${on ? "✓" : "—"}</span>${name}
@@ -792,22 +890,26 @@
           </div>
           <div class="health-row">
             <span class="label">Indexed chunks</span>
-            <span class="value">${health.indexed_chunks}</span>
+            <span class="value font-mono">${health.indexed_chunks}</span>
           </div>
           <div class="health-row">
-            <span class="label">Model</span><span class="value">${health.model}</span>
+            <span class="label">Model</span><span class="value font-mono">${health.model}</span>
           </div>
           <div class="health-row">
-            <span class="label">Cache</span><span class="value">${health.cache}</span>
+            <span class="label">Cache</span><span class="value font-mono">${health.cache}</span>
           </div>
           <div class="health-row">
-            <span class="label">SQL dialect</span><span class="value">${health.sql_dialect}</span>
+            <span class="label">SQL dialect</span><span class="value font-mono">${health.sql_dialect}</span>
           </div>
           ${offline}
           ${expander("Pipeline layers", html`<ul class="features">${features}</ul>`)}`
         );
       })
       .catch(function (error) {
+        var headerStatusEl = $("system-header-status");
+        if (headerStatusEl) {
+          headerStatusEl.innerHTML = '<span class="status-badge badge-error">● API UNREACHABLE</span>';
+        }
         setHtml(
           $("health"),
           html`<h2>Service status</h2>
@@ -827,11 +929,14 @@
   // ------------------------------------------------------------------ wire
 
   function autoGrow(textarea) {
+    if (!textarea) return;
     textarea.style.height = "auto";
     textarea.style.height = Math.min(textarea.scrollHeight, 190) + "px";
   }
 
   function init() {
+    SettingsView.initTheme();
+
     setHtml(
       $("examples"),
       EXAMPLES.map(function (example) {
@@ -882,8 +987,6 @@
       autoGrow(question);
     });
     question.addEventListener("keydown", function (event) {
-      // Enter sends, Shift+Enter is a newline - the shape everyone expects from
-      // a chat box.
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         $("ask-form").requestSubmit();
@@ -911,17 +1014,47 @@
 
     renderHealth();
     renderHistory();
+
+    // Hook up router
+    Router.init();
+    Router.onRoute(function (route) {
+      if (route === "overview") OverviewView.load();
+      else if (route === "cluster") ClusterView.loadCluster();
+      else if (route === "pods") ClusterView.loadPods();
+      else if (route === "deployments") ClusterView.loadDeployments();
+      else if (route === "events") ClusterView.loadEvents();
+      else if (route === "incidents") IncidentsView.load();
+      else if (route === "knowledge") KnowledgeView.load();
+      else if (route === "history") HistoryView.load();
+      else if (route === "performance") PerformanceView.load();
+      else if (route === "settings") SettingsView.load();
+    });
+
+    // Load initial route
+    var initial = Router.getCurrentRoute();
+    if (initial === "overview") OverviewView.load();
   }
 
   function selectTab(name) {
-    document.querySelectorAll(".tab").forEach(function (tab) {
-      var active = tab.getAttribute("data-tab") === name;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    show($("panel-ask"), name === "ask");
-    show($("panel-lab"), name === "lab");
+    if (global.Router) {
+      global.Router.navigateTo(name);
+    } else {
+      document.querySelectorAll(".tab").forEach(function (tab) {
+        var active = tab.getAttribute("data-tab") === name;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      show($("panel-ask"), name === "ask");
+      show($("panel-lab"), name === "lab");
+    }
   }
 
+  global.app = {
+    ask: ask,
+    selectTab: selectTab,
+    renderHealth: renderHealth,
+    clearChat: clearChat
+  };
+
   document.addEventListener("DOMContentLoaded", init);
-})();
+})(window);

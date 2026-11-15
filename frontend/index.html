@@ -3,145 +3,296 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kubernetes SRE Copilot</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23162e51'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%8E%88%3C/text%3E%3C/svg%3E">
-<!-- Montserrat is the site-wide typeface, requested for this build. The request
-     may be blocked on locked-down networks; the CSS names a full sans fallback
-     stack so the layout is unaffected when the webfont does not load. -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+<title>Kubernetes SRE Query & Enterprise Operations Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231b1b1b'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%23ECE8DF' font-family='sans-serif'%3E%E2%8E%88%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<!-- USWDS banner pattern. Deliberately not the "An official website of the
-     United States government" line: this is an internal tool and the claim
-     would be false. -->
-<div class="site-banner">
-  <div class="page-width">
-    <p><strong>Internal operations tool.</strong> Kubernetes SRE · Advanced RAG on LangGraph</p>
-  </div>
-</div>
+<!-- Inline SVG Sprite for Offline Zero-CDN Icons -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="icon-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></symbol>
+  <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol>
+  <symbol id="icon-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+  <symbol id="icon-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+  <symbol id="icon-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></symbol>
+  <symbol id="icon-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+  <symbol id="icon-alert-triangle" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></symbol>
+  <symbol id="icon-book-open" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="icon-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+  <symbol id="icon-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="icon-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><polyline points="10 9 9 9 8 9"/></symbol>
+  <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+  <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></symbol>
+</svg>
 
-<header class="site-header">
-  <div class="page-width header-inner">
-    <span class="logo-mark" aria-hidden="true">⎈</span>
-    <span class="logo-text">
-      <strong>Kubernetes SRE Copilot</strong>
-      <span class="logo-sub">Hybrid retrieval · reranking · Text2SQL with approval · guardrails</span>
-    </span>
-  </div>
-</header>
+<div class="app-shell">
 
-<div class="app page-width">
+  <!-- Fixed Editorial Sidebar -->
+  <aside class="app-sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon" aria-hidden="true">⎈</div>
+      <div class="brand-info">
+        <span class="brand-title">Kubernetes SRE</span>
+        <span class="brand-subtitle">Operations Console</span>
+      </div>
+    </div>
 
-  <aside class="sidebar">
-    <div class="sidebar-block">
-      <div id="health" class="usa-summary-box">
+    <div class="sidebar-scroll">
+      <div>
+        <div class="nav-section-title">Telemetry & Cluster</div>
+        <ul class="sidebar-nav-list">
+          <li>
+            <a href="#/overview" class="sidebar-nav-link" data-route="overview">
+              <svg class="icon" aria-hidden="true"><use href="#icon-compass"></use></svg>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/cluster" class="sidebar-nav-link" data-route="cluster">
+              <svg class="icon" aria-hidden="true"><use href="#icon-layers"></use></svg>
+              <span>Cluster Explorer</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/pods" class="sidebar-nav-link" data-route="pods">
+              <svg class="icon" aria-hidden="true"><use href="#icon-server"></use></svg>
+              <span>Pods & Workloads</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/deployments" class="sidebar-nav-link" data-route="deployments">
+              <svg class="icon" aria-hidden="true"><use href="#icon-box"></use></svg>
+              <span>Deployments</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/events" class="sidebar-nav-link" data-route="events">
+              <svg class="icon" aria-hidden="true"><use href="#icon-activity"></use></svg>
+              <span>Events & Logs</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="nav-section-title">SRE Intelligence</div>
+        <ul class="sidebar-nav-list">
+          <li>
+            <a href="#/ask" class="sidebar-nav-link" data-route="ask">
+              <svg class="icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+              <span>Ask Query</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/incidents" class="sidebar-nav-link" data-route="incidents">
+              <svg class="icon" aria-hidden="true"><use href="#icon-alert-triangle"></use></svg>
+              <span>Incidents</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/lab" class="sidebar-nav-link" data-route="lab">
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+              <span>Retrieval Lab</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/knowledge" class="sidebar-nav-link" data-route="knowledge">
+              <svg class="icon" aria-hidden="true"><use href="#icon-book-open"></use></svg>
+              <span>Knowledge Base</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="nav-section-title">Operations & System</div>
+        <ul class="sidebar-nav-list">
+          <li>
+            <a href="#/history" class="sidebar-nav-link" data-route="history">
+              <svg class="icon" aria-hidden="true"><use href="#icon-clock"></use></svg>
+              <span>Query History</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/performance" class="sidebar-nav-link" data-route="performance">
+              <svg class="icon" aria-hidden="true"><use href="#icon-cpu"></use></svg>
+              <span>Cache & Perf</span>
+            </a>
+          </li>
+          <li>
+            <a href="#/settings" class="sidebar-nav-link" data-route="settings">
+              <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+              <span>Settings</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Health popover / standing widget (contains contract id #health) -->
+    <div class="sidebar-footer">
+      <div id="health" class="usa-summary-box" style="font-size: 12px; padding: 10px 12px;">
         <h2>Service status</h2>
         <p class="muted">Checking the API…</p>
       </div>
     </div>
-
-    <div class="sidebar-block">
-      <h2 id="mode-legend">Answer mode</h2>
-      <fieldset class="usa-fieldset mode-fieldset" aria-labelledby="mode-legend">
-        <div class="usa-radio">
-          <input class="usa-radio__input" id="mode-llm" type="radio"
-                 name="answer-mode" value="llm" checked>
-          <label class="usa-radio__label" for="mode-llm">
-            <span class="mode-name">With LLM</span>
-            <span class="mode-hint">Generated answer synthesised from the sources</span>
-          </label>
-        </div>
-        <div class="usa-radio">
-          <input class="usa-radio__input" id="mode-extractive" type="radio"
-                 name="answer-mode" value="extractive">
-          <label class="usa-radio__label" for="mode-extractive">
-            <span class="mode-name">Without LLM</span>
-            <span class="mode-hint">Quotes the matching runbook passages verbatim</span>
-          </label>
-        </div>
-      </fieldset>
-      <p id="mode-note" class="muted note" role="status"></p>
-    </div>
-
-    <div class="sidebar-block">
-      <h2>Example questions</h2>
-      <ul id="examples" class="usa-sidenav"></ul>
-    </div>
-
-    <div class="sidebar-foot">
-      <button id="clear-chat" class="usa-button usa-button--outline usa-button--block" type="button">
-        Clear conversation
-      </button>
-      <button id="clear-cache" class="usa-button usa-button--outline usa-button--block" type="button">
-        Clear answer cache
-      </button>
-      <p id="cache-status" class="muted note" role="status"></p>
-
-      <div class="identifier">
-        <p><strong>Kubernetes SRE Copilot</strong> v0.1.0</p>
-        <p>Answers are generated from indexed runbooks and must be verified before
-        you act on a production cluster.</p>
-        <p><a href="/docs">API documentation</a></p>
-      </div>
-    </div>
   </aside>
 
-  <main class="main">
-    <div class="tabs" role="tablist">
-      <button class="tab is-active" role="tab" aria-selected="true"
-              aria-controls="panel-ask" data-tab="ask" type="button">Ask</button>
-      <button class="tab" role="tab" aria-selected="false"
-              aria-controls="panel-lab" data-tab="lab" type="button">Retrieval lab</button>
-    </div>
+  <!-- Main Work Area -->
+  <main class="app-main">
 
-    <!-- ------------------------------------------------------------ ask -->
-    <section id="panel-ask" class="panel" role="tabpanel">
-      <div id="scroller" class="scroller">
-        <div id="history" class="history"></div>
-        <div id="empty-state" class="empty-state">
-          <h2>Ask about the clusters, an incident, or a runbook.</h2>
-          <p class="muted">
-            Questions about incident counts or deployment history are routed to the
-            operations database. Those stop for your written approval before any
-            query is executed.
-          </p>
-        </div>
-        <div id="approval"></div>
+    <!-- Top Persistent Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="header-breadcrumb" id="header-breadcrumb">Operations / Overview</div>
+        <h2 class="header-page-title" id="header-page-title">Kubernetes Operations</h2>
       </div>
 
-      <form id="ask-form" class="composer" autocomplete="off">
-        <label for="question">Your question</label>
-        <textarea id="question" class="usa-textarea" rows="1"
-                  placeholder="Ask about the clusters, an incident, or a runbook…"></textarea>
-        <button id="send" class="usa-button" type="submit">Send</button>
-      </form>
-      <p id="ask-error" class="error-bar hidden" role="alert"></p>
+      <div class="header-right">
+        <!-- Live vs Demo mode indicator -->
+        <div id="system-header-status">
+          <span class="status-badge badge-demo">Checking API...</span>
+        </div>
+
+        <!-- Backwards compatible Tab controls (hidden from layout but accessible to contract) -->
+        <div class="tabs hidden" role="tablist" style="display: none;">
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="panel-ask" data-tab="ask" type="button">Ask</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="panel-lab" data-tab="lab" type="button">Retrieval lab</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ---------------------------------------------- 1. Overview Screen -->
+    <section id="panel-overview" class="panel">
+      <div id="panel-overview-content">
+        <div class="loading-state"><span class="spinner"></span> Loading cluster operations overview...</div>
+      </div>
     </section>
 
-    <!-- -------------------------------------------------- retrieval lab -->
+    <!-- -------------------------------------------- 2. Ask Query Screen -->
+    <section id="panel-ask" class="panel hidden" role="tabpanel">
+      <div class="chat-workspace">
+        <!-- Top Controls on Ask Screen: Answer Mode, Examples, Clear -->
+        <div class="surface-card" style="margin-bottom: 16px; padding: 14px 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 16px;">
+              <span id="mode-legend" style="font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Answer Mode:</span>
+              <fieldset class="usa-fieldset mode-fieldset" aria-labelledby="mode-legend" style="border: none; padding: 0; margin: 0; display: flex; gap: 12px;">
+                <label class="usa-radio">
+                  <input class="usa-radio__input" id="mode-llm" type="radio" name="answer-mode" value="llm" checked>
+                  <span class="usa-radio__label">With LLM</span>
+                </label>
+                <label class="usa-radio">
+                  <input class="usa-radio__input" id="mode-extractive" type="radio" name="answer-mode" value="extractive">
+                  <span class="usa-radio__label">Without LLM (Extractive)</span>
+                </label>
+              </fieldset>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button id="clear-chat" class="usa-button usa-button--outline btn-sm" type="button">
+                Clear conversation
+              </button>
+            </div>
+          </div>
+          <p id="mode-note" class="muted note" role="status" style="margin: 6px 0 0; font-size: 12.5px;"></p>
+        </div>
+
+        <!-- Examples Tray -->
+        <div class="surface-card" style="margin-bottom: 16px; padding: 12px 18px;">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+            Example SRE Investigations:
+          </div>
+          <ul id="examples" class="usa-sidenav" style="display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0;"></ul>
+        </div>
+
+        <!-- Main Chat Stream -->
+        <div id="scroller" class="scroller">
+          <div id="history" class="history"></div>
+          <div id="empty-state" class="empty-state">
+            <h2 style="font-family: var(--font-display); font-size: 22px; margin: 0 0 8px;">Ask about cluster telemetry, incidents, or runbooks.</h2>
+            <p class="muted" style="margin: 0; font-size: 14px;">
+              Investigate CrashLoopBackOffs, network ingress issues, and change policies.
+              Text2SQL questions will stop for your explicit approval before running queries against the database.
+            </p>
+          </div>
+          <div id="approval"></div>
+        </div>
+
+        <!-- Composer Form -->
+        <form id="ask-form" class="composer" autocomplete="off">
+          <label for="question" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Your question</label>
+          <textarea id="question" class="usa-textarea" rows="1" placeholder="Ask about clusters, incidents, or runbooks (Enter to send, Shift+Enter for newline)…"></textarea>
+          <button id="send" class="usa-button" type="submit">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+            Send
+          </button>
+        </form>
+        <p id="ask-error" class="error-bar hidden" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------ 3. Cluster Explorer Screen -->
+    <section id="panel-cluster" class="panel hidden">
+      <div id="panel-cluster-content">
+        <div class="loading-state"><span class="spinner"></span> Loading cluster explorer...</div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------ 4. Pods & Workloads Screen -->
+    <section id="panel-pods" class="panel hidden">
+      <div id="panel-pods-content">
+        <div class="loading-state"><span class="spinner"></span> Loading pods...</div>
+      </div>
+    </section>
+
+    <!-- --------------------------------------------- 5. Deployments Screen -->
+    <section id="panel-deployments" class="panel hidden">
+      <div id="panel-deployments-content">
+        <div class="loading-state"><span class="spinner"></span> Loading deployments...</div>
+      </div>
+    </section>
+
+    <!-- -------------------------------------------- 6. Events & Logs Screen -->
+    <section id="panel-events" class="panel hidden">
+      <div id="panel-events-content">
+        <div class="loading-state"><span class="spinner"></span> Loading events and log streams...</div>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------- 7. Incident Management Screen -->
+    <section id="panel-incidents" class="panel hidden">
+      <div id="panel-incidents-content">
+        <div class="loading-state"><span class="spinner"></span> Loading incident records...</div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------ 8. Retrieval Lab Screen -->
     <section id="panel-lab" class="panel hidden" role="tabpanel">
       <div class="scroller">
-        <div class="lab">
-          <h2>Retrieval lab</h2>
-          <p class="muted">
-            Compare retrieval strategies without generation. This is the fastest way
-            to see what hybrid search, HyDE and reranking each contribute.
-          </p>
+        <div class="lab" style="max-width: 1000px;">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">Retrieval Lab</h1>
+              <p class="view-subtitle">
+                Compare hybrid retrieval strategies, HyDE generation, and cross-encoder reranking without model generation.
+              </p>
+            </div>
+          </div>
 
-          <form id="lab-form" autocomplete="off">
-            <fieldset class="usa-fieldset">
+          <form id="lab-form" autocomplete="off" class="surface-card">
+            <fieldset class="usa-fieldset" style="border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 16px;">
               <label class="usa-label" for="lab-query">
                 <span>Query</span>
-                <input id="lab-query" class="usa-input" type="text"
-                       value="pod killed with exit code 137">
+                <input id="lab-query" class="usa-input" type="text" value="pod killed with exit code 137">
               </label>
 
-              <div class="lab-controls">
+              <div class="lab-controls" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; align-items: end;">
                 <label class="usa-label" for="lab-mode">
                   <span>Mode</span>
                   <select id="lab-mode" class="usa-select">
@@ -167,40 +318,86 @@
                     <option value="sre">sre</option>
                   </select>
                 </label>
-                <div class="usa-checkbox">
+                <div class="usa-checkbox" style="padding-bottom: 8px;">
                   <input id="lab-hyde" type="checkbox">
-                  <label for="lab-hyde">HyDE</label>
+                  <label for="lab-hyde" style="margin-left: 6px; font-weight: 600;">HyDE</label>
                 </div>
-                <div class="usa-checkbox">
+                <div class="usa-checkbox" style="padding-bottom: 8px;">
                   <input id="lab-rerank" type="checkbox">
-                  <label for="lab-rerank">Rerank</label>
+                  <label for="lab-rerank" style="margin-left: 6px; font-weight: 600;">Rerank</label>
                 </div>
               </div>
 
               <label class="usa-label" for="lab-topk">
-                <span>Candidates <span class="hint">(top_k:
-                  <output id="lab-topk-value">20</output>)</span></span>
-                <input id="lab-topk" type="range" min="5" max="50" step="1" value="20">
+                <span>Candidates <span class="hint font-mono">(top_k: <output id="lab-topk-value">20</output>)</span></span>
+                <input id="lab-topk" type="range" min="5" max="50" step="1" value="20" style="accent-color: var(--accent);">
               </label>
 
-              <button id="lab-run" class="usa-button" type="submit">Retrieve</button>
+              <button id="lab-run" class="usa-button btn-sm" type="submit" style="align-self: flex-start;">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-search"></use></svg>
+                Execute Retrieval
+              </button>
             </fieldset>
           </form>
 
           <div id="lab-busy" class="busy hidden" role="status">
             <span class="spinner" aria-hidden="true"></span>
-            <span>Retrieving…</span>
+            <span>Retrieving candidates from vector store and BM25 index…</span>
           </div>
           <p id="lab-error" class="error-bar hidden" role="alert"></p>
-          <div id="lab-results"></div>
+          <div id="lab-results" style="margin-top: 18px;"></div>
         </div>
       </div>
     </section>
-  </main>
 
+    <!-- ----------------------------------------- 9. Knowledge Base Screen -->
+    <section id="panel-knowledge" class="panel hidden">
+      <div id="panel-knowledge-content">
+        <div class="loading-state"><span class="spinner"></span> Loading knowledge base...</div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------ 10. Query History Screen -->
+    <section id="panel-history" class="panel hidden">
+      <div id="panel-history-content">
+        <div class="loading-state"><span class="spinner"></span> Loading history and audit...</div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------ 11. Cache & Performance Screen -->
+    <section id="panel-performance" class="panel hidden">
+      <div id="panel-performance-content">
+        <div class="loading-state"><span class="spinner"></span> Loading cache metrics...</div>
+      </div>
+      <!-- Backwards compatible cache clear controls -->
+      <div style="display: none;">
+        <button id="clear-cache" type="button">Clear answer cache</button>
+        <span id="cache-status"></span>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------- 12. Settings Screen -->
+    <section id="panel-settings" class="panel hidden">
+      <div id="panel-settings-content">
+        <div class="loading-state"><span class="spinner"></span> Loading settings...</div>
+      </div>
+    </section>
+
+  </main>
 </div>
 
+<!-- Scripts in Strict Dependency Order -->
+<script src="demo-data.js"></script>
+<script src="demo.js"></script>
 <script src="markdown.js"></script>
+<script src="router.js"></script>
+<script src="views/overview.js"></script>
+<script src="views/cluster.js"></script>
+<script src="views/incidents.js"></script>
+<script src="views/knowledge.js"></script>
+<script src="views/history.js"></script>
+<script src="views/performance.js"></script>
+<script src="views/settings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
