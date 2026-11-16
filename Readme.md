@@ -230,5 +230,17 @@ The web interface provides an interactive operational cockpit:
 - **Retrieval Lab:** Inspect raw chunks retrieved from Qdrant and live cluster diagnostics side-by-side.
 - **Human-in-the-Loop Approval:** Approval gate for Text2SQL queries against the incident database.
 
+## Project Origin & Acknowledgements
+
+This project builds upon the foundational Advanced RAG and Kubernetes SRE Copilot implementation originally developed in:
+
+**Original Repository:** [Kubernetes Advanced RAG — Atharv](https://github.com/WAtharv/Kubernetes-Advanced-rag-)
+
+The original repository established the core RAG foundation, including document ingestion, hybrid retrieval, knowledge-base integration, and Text2SQL capabilities.
+
+This repository was created as a continuation of that foundation, with further development and enhancements to the Kubernetes SRE Copilot, including live cluster diagnostics, operational data integration, advanced reasoning workflows, and an expanded application architecture.
+
+Credit and acknowledgement to the original repository and its foundational implementation.
+
 ![K8s SRE UI](./assets/k8s_sre_ui_1.png)
 ![K8s SRE UI Diagnostics](./assets/k8s_sre_ui_2.png)
