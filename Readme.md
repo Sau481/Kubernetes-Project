@@ -34,6 +34,10 @@ flowchart TD
     GuardrailsOut --> FinalResponse([Structured SRE RCA Response])
 ```
 
+### Project Workflow Diagram
+
+![Project Workflow](./assets/Project%20Workflow.png)
+
 ---
 
 ## Key Capabilities
@@ -147,7 +151,7 @@ The Copilot is thoroughly tested against realistic operational queries that SREs
 
 ---
 
-## Getting Started
+## Getting Started & Running the Project
 
 ### 1. Environment Configuration
 
@@ -159,7 +163,7 @@ Copy-Item .env.example .env
 
 Key environment variables in `.env`:
 - `LLM_PROVIDER`: `groq` (default free tier), `ollama` (local private), or `gemini`
-- `GROQ_API_KEY`: Your Groq API key
+- `GROQ_API_KEY` / `GEMINI_API_KEY`: Your LLM provider API key
 - `KUBERNETES_ENABLED`: `true` (enables live cluster telemetry)
 - `POSTGRES_USER`: `sreadmin`
 - `POSTGRES_PASSWORD`: `ChangeMe_2026_Strong!`
@@ -167,12 +171,79 @@ Key environment variables in `.env`:
 - `POSTGRES_HOST`: `127.0.0.1`
 - `POSTGRES_PORT`: `5432`
 
-### 2. Run the Test Suite
+### 2. Quick Start (One-Command Runner)
 
-Run the single, comprehensive test suite covering all operational queries:
+Use `run.ps1` to automatically create `.venv` (via `uv`), install dependencies, copy `.env` if missing, ingest the corpus, seed the operations database, and start the FastAPI + Web UI server:
 
 ```powershell
-.\venv\Scripts\python.exe -m pytest tests/test_cluster_queries.py -v
+# Setup if needed, ingest corpus, and serve on the first free port (default 8000)
+.\run.ps1
+
+# Offline mode (pure-Python BM25 keyword retrieval, no API key or network needed)
+.\run.ps1 -Offline
+
+# Force a specific port
+.\run.ps1 -Port 8010
+
+# Rebuild the Qdrant index and operations database from data/corpus
+.\run.ps1 -Reingest
+
+# Force reinstall dependencies
+.\run.ps1 -Install
+```
+
+### 3. Manual Setup & Run Commands
+
+If you prefer running each step manually:
+
+```powershell
+# 1. Create virtual environment and install dependencies
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[eval,dev]"
+
+# 2. Index the knowledge corpus and seed the operations database
+.\.venv\Scripts\python.exe -m advanced_rag.ingestion.cli --seed-sql
+# Or using the installed console script:
+rag-ingest --seed-sql
+
+# 3. (Optional) Forward PostgreSQL from the Kind cluster if using cluster-hosted Postgres
+kubectl port-forward -n database svc/postgres 5432:5432
+
+# 4. Start the SRE Copilot Backend & UI
+.\.venv\Scripts\python.exe backend/main.py
+```
+
+Alternative backend launch commands:
+
+```powershell
+# Via Uvicorn with hot-reload
+.\.venv\Scripts\python.exe -m uvicorn advanced_rag.api.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Via installed CLI entrypoint
+rag-api
+```
+
+Open your browser to:
+- **SRE Copilot Dashboard:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
+- **Interactive OpenAPI Documentation:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+
+### 4. Run with Docker Compose
+
+```powershell
+# Infrastructure only (Qdrant + PostgreSQL + Redis)
+docker compose up -d
+
+# Full end-to-end stack (builds image, runs ingestion, starts API + UI on :8000)
+docker compose --profile app up --build
+```
+
+### 5. Run the Test Suite
+
+Run the comprehensive test suite covering all operational queries:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_cluster_queries.py -v
 ```
 
 All 31 test methods and 19 subtests validate:
@@ -186,49 +257,396 @@ All 31 test methods and 19 subtests validate:
 - **Accurate Resource Identification:** Exact target identification (pod, deployment, service, node) without arbitrary workload substitution.
 - **Checkpointer Resilience:** Reconnection handling for PostgreSQL pools.
 
-### 3. Run the SRE Copilot Backend & UI
-
-Start the application using the backend entrypoint:
-
-```powershell
-.\venv\Scripts\python.exe backend/main.py
-```
-
-Or via Uvicorn:
-
-```powershell
-.\venv\Scripts\python.exe -m uvicorn advanced_rag.api.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Open your browser to:
-- **SRE Copilot Dashboard:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- **Interactive OpenAPI Documentation:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-
 ---
 
-## Live Cluster Lab Setup (Kind)
+## Kubernetes Cluster Setup -- Command Reference
 
-If you are using a local Kubernetes cluster with Kind:
+This section collects the PowerShell commands used for the setup, verification, and inspection of the local Kind Kubernetes environment for the SRE Copilot project.
+
+> **Important:** The confirmed advanced cluster is `rag-advanced`, with one control-plane node and two worker nodes, using Kubernetes `v1.32.2`. A separate older cluster named `rag-cluster` also exists. Commands marked **reference only** are standard setup commands; use them only if you are intentionally creating a new cluster. Do not run cluster-creation or deletion commands against the existing cluster just to inspect it.
+
+### 1. Start Docker Desktop
 
 ```powershell
-# 1. Forward PostgreSQL port from the database namespace
-kubectl port-forward -n database svc/postgres 5432:5432
-
-# 2. Verify cluster nodes and workloads in the fault-lab namespace
-kubectl get nodes
-kubectl get pods -n fault-lab
-kubectl get pods -n database
+Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
 ```
+
+Check that the Docker engine is available:
+
+```powershell
+docker info
+docker version
+```
+
+### 2. Check Kind Installation and Existing Clusters
+
+```powershell
+kind version
+kind get clusters
+```
+
+List Docker containers, including stopped containers:
+
+```powershell
+docker ps -a --format "table {{.Names}}\t{{.Status}}"
+```
+
+List only running containers:
+
+```powershell
+docker ps
+```
+
+The advanced cluster's Kind node containers are:
+- `rag-advanced-control-plane`
+- `rag-advanced-worker`
+- `rag-advanced-worker2`
+
+The older cluster also has `rag-cluster-control-plane`.
+
+### 3. Kind Configuration for a Three-Node Cluster
+
+The following is an example Kind configuration for one control-plane node and two workers. Save it as `kind-config.yaml` before creating a **new** cluster:
+
+```yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: rag-advanced
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+```
+
+### 4. Create a Kind Cluster (Reference Only)
+
+> **Do not run this if `rag-advanced` already exists.** This is the standard creation command for a new cluster using the configuration above.
+
+```powershell
+kind create cluster --config kind-config.yaml --image kindest/node:v1.32.2
+```
+
+Check the clusters:
+
+```powershell
+kind get clusters
+```
+
+### 5. Configure `kubectl` Context
+
+Select the existing advanced cluster:
+
+```powershell
+kubectl config use-context kind-rag-advanced
+```
+
+Show the current context:
+
+```powershell
+kubectl config current-context
+```
+
+List all available contexts:
+
+```powershell
+kubectl config get-contexts
+```
+
+### 6. Verify Cluster Health
+
+```powershell
+kubectl cluster-info
+kubectl version
+kubectl get nodes
+kubectl get nodes -o wide
+```
+
+Expected advanced-cluster nodes:
+- `rag-advanced-control-plane`
+- `rag-advanced-worker`
+- `rag-advanced-worker2`
+
+The nodes should report `Ready` when healthy.
+
+### 7. Create Project Namespaces
+
+These are the project namespaces used in the advanced cluster:
+
+```powershell
+kubectl create namespace frontend
+kubectl create namespace backend
+kubectl create namespace database
+kubectl create namespace fault-lab
+kubectl create namespace demo
+```
+
+If a namespace already exists, Kubernetes reports `AlreadyExists`; that does not mean the namespace is broken.
+
+List namespaces:
+
+```powershell
+kubectl get namespaces
+kubectl get ns
+```
+
+### 8. View Pods and Where They Are Running
+
+```powershell
+kubectl get pods -A
+kubectl get pods -A -o wide
+```
+
+View pods in each project namespace:
+
+```powershell
+kubectl get pods -n frontend -o wide
+kubectl get pods -n backend -o wide
+kubectl get pods -n database -o wide
+kubectl get pods -n fault-lab -o wide
+kubectl get pods -n demo -o wide
+```
+
+Show each pod's namespace, name, node, and phase:
+
+```powershell
+kubectl get pods -A -o custom-columns="NAMESPACE:.metadata.namespace,NAME:.metadata.name,NODE:.spec.nodeName,STATUS:.status.phase"
+```
+
+### 9. View Workload Controllers
+
+```powershell
+kubectl get deployments -A
+kubectl get statefulsets -A
+kubectl get daemonsets -A
+kubectl get replicasets -A
+kubectl get jobs -A
+kubectl get cronjobs -A
+```
+
+Inspect a particular Deployment or StatefulSet:
+
+```powershell
+kubectl describe deployment <deployment-name> -n <namespace>
+kubectl describe statefulset <statefulset-name> -n <namespace>
+```
+
+### 10. View Services and Networking
+
+```powershell
+kubectl get services -A
+kubectl get svc -A
+kubectl get endpoints -A
+kubectl get ingress -A
+```
+
+Inspect a Service:
+
+```powershell
+kubectl describe service <service-name> -n <namespace>
+```
+
+### 11. View Storage Resources
+
+```powershell
+kubectl get pvc -A
+kubectl get pv
+kubectl get storageclass
+```
+
+Inspect a PVC:
+
+```powershell
+kubectl describe pvc <pvc-name> -n <namespace>
+```
+
+### 12. Inspect Pod Status, Events, and Logs
+
+```powershell
+kubectl describe pods -n <namespace>
+kubectl get events -A --sort-by=.lastTimestamp
+kubectl get events -n <namespace> --sort-by=.lastTimestamp
+```
+
+Read a pod's logs:
+
+```powershell
+kubectl logs <pod-name> -n <namespace> --tail=100
+```
+
+Read logs from the previous crashed container:
+
+```powershell
+kubectl logs <pod-name> -n <namespace> --previous --tail=100
+```
+
+Follow logs continuously:
+
+```powershell
+kubectl logs -f <pod-name> -n <namespace>
+```
+
+### 13. Fault-Testing Workloads in `fault-lab`
+
+The project `fault-lab` namespace has been used for these intentional failure scenarios:
+
+| Pod | Intended Scenario |
+| :--- | :--- |
+| `crashloop-demo` | Container exits and enters `CrashLoopBackOff` |
+| `imagepull-demo` | Invalid/unavailable image causes `ImagePullBackOff` |
+| `oomkill-demo` | Memory limit test can cause `OOMKilled` |
+
+Inspect them:
+
+```powershell
+kubectl get pods -n fault-lab -o wide
+kubectl describe pods -n fault-lab
+kubectl get events -n fault-lab --sort-by=.lastTimestamp
+```
+
+Read logs:
+
+```powershell
+kubectl logs crashloop-demo -n fault-lab --tail=100
+kubectl logs oomkill-demo -n fault-lab --previous --tail=100
+```
+
+These are diagnostic commands. They do not create or repair the fault-test pods.
+
+### 14. Load a Locally Built Application Image into Kind
+
+Example used for the FastAPI image:
+
+```powershell
+docker build -t sample-fastapi:v1 .
+kind load docker-image sample-fastapi:v1 --name rag-advanced
+```
+
+Check that the image is present in the Kind node containers (optional):
+
+```powershell
+docker exec rag-advanced-worker crictl images
+```
+
+### 15. Inspect Kubernetes System Pods
+
+```powershell
+kubectl get pods -n kube-system -o wide
+kubectl get pods -A -o wide
+```
+
+The `kube-system` namespace contains Kubernetes system workloads, such as CoreDNS and `kube-proxy`.
+
+### 16. Useful Docker and Kind Diagnostics
+
+```powershell
+docker ps -a
+docker info
+kind get clusters
+kubectl config current-context
+kubectl cluster-info
+kubectl get nodes -o wide
+```
+
+If an existing Kind node container is stopped, inspect it first:
+
+```powershell
+docker ps -a --filter "name=rag-advanced"
+```
+
+Only if you have confirmed the intended node container is stopped, start it with:
+
+```powershell
+docker start <existing-node-container-name>
+```
+
+Do not use `kind start cluster`; that is not a valid Kind command.
+
+### 17. One-Shot Cluster Overview
+
+Run this block to print the main cluster information:
+
+```powershell
+kubectl config use-context kind-rag-advanced
+
+Write-Host "`n========== CLUSTER INFO ==========" -ForegroundColor Cyan
+kubectl cluster-info
+
+Write-Host "`n========== NODES ==========" -ForegroundColor Cyan
+kubectl get nodes -o wide
+
+Write-Host "`n========== NAMESPACES ==========" -ForegroundColor Cyan
+kubectl get namespaces
+
+Write-Host "`n========== ALL PODS ==========" -ForegroundColor Cyan
+kubectl get pods -A -o wide
+
+Write-Host "`n========== DEPLOYMENTS ==========" -ForegroundColor Cyan
+kubectl get deployments -A
+
+Write-Host "`n========== STATEFULSETS ==========" -ForegroundColor Cyan
+kubectl get statefulsets -A
+
+Write-Host "`n========== SERVICES ==========" -ForegroundColor Cyan
+kubectl get services -A
+
+Write-Host "`n========== STORAGE ==========" -ForegroundColor Cyan
+kubectl get pvc -A
+kubectl get pv
+
+Write-Host "`n========== RECENT EVENTS ==========" -ForegroundColor Cyan
+kubectl get events -A --sort-by=.lastTimestamp
+```
+
+### 18. Quick Command Glossary
+
+| Command | Purpose |
+| :--- | :--- |
+| `docker info` | Checks Docker engine |
+| `docker ps -a` | Lists Docker containers |
+| `kind get clusters` | Lists Kind clusters |
+| `kubectl config current-context` | Shows selected Kubernetes context |
+| `kubectl cluster-info` | Shows cluster endpoint information |
+| `kubectl get nodes -o wide` | Lists nodes and their details |
+| `kubectl get namespaces` | Lists namespaces |
+| `kubectl get pods -A -o wide` | Lists pods across all namespaces |
+| `kubectl get events -A` | Lists cluster events |
+| `kubectl describe pod ...` | Shows detailed pod information |
+| `kubectl logs ...` | Reads container logs |
+
+### Important Cluster Notes
+
+1. The advanced cluster is `rag-advanced`; its `kubectl` context is `kind-rag-advanced`.
+2. The advanced cluster has one control-plane node and two worker nodes.
+3. `rag-cluster` is a separate older cluster. Do not confuse its node container with the advanced cluster.
+4. `kubectl get ...` commands inspect resources. `kubectl create ...` commands create resources.
+5. Do not run `kind delete cluster`, `kubectl delete`, or recreate commands unless you intentionally want to remove or replace resources.
 
 ---
 
 ## SRE User Interface
 
 The web interface provides an interactive operational cockpit:
-- **Copilot Chat:** Streaming responses with complete 9-part RCA breakdown.
-- **Pipeline Trace:** Step-by-step visibility into Guardrails, Cache, Router, Retrieval, and Self-RAG evaluation.
-- **Retrieval Lab:** Inspect raw chunks retrieved from Qdrant and live cluster diagnostics side-by-side.
+- **Copilot Chat (Ask Query):** Streaming responses with complete 9-part RCA breakdown.
+- **Cluster Explorer & Workloads:** Namespace topologies, live pod statuses, restart counts, and deployment rollout states.
+- **Knowledge Base & Retrieval Lab:** Inspect indexed runbooks, Qdrant vector chunks, and live cluster diagnostics side-by-side.
 - **Human-in-the-Loop Approval:** Approval gate for Text2SQL queries against the incident database.
+
+### Ask Query — 9-Part Root Cause Analysis
+![Ask Query RCA View](./assets/WhatsApp%20Image%202026-12-06%20at%2010.40.02%20AM.jpeg)
+
+### Cluster Explorer
+![Cluster Explorer View](./assets/WhatsApp%20Image%202026-12-06%20at%2010.40.03%20AM%20(2).jpeg)
+
+### Pods & Workloads
+![Pods and Workloads View](./assets/WhatsApp%20Image%202026-12-06%20at%2010.40.03%20AM%20(1).jpeg)
+
+### Deployments
+![Deployments View](./assets/WhatsApp%20Image%202026-12-06%20at%2010.40.03%20AM.jpeg)
+
+### Knowledge Base
+![Knowledge Base View](./assets/WhatsApp%20Image%202026-12-06%20at%2010.40.04%20AM.jpeg)
+
+---
 
 ## Project Origin & Acknowledgements
 
@@ -241,6 +659,3 @@ The original repository established the core RAG foundation, including document 
 This repository was created as a continuation of that foundation, with further development and enhancements to the Kubernetes SRE Copilot, including live cluster diagnostics, operational data integration, advanced reasoning workflows, and an expanded application architecture.
 
 Credit and acknowledgement to the original repository and its foundational implementation.
-
-![K8s SRE UI](./assets/k8s_sre_ui_1.png)
-![K8s SRE UI Diagnostics](./assets/k8s_sre_ui_2.png)
