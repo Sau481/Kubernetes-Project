@@ -652,7 +652,7 @@ The web interface provides an interactive operational cockpit:
 
 This project builds upon the foundational Advanced RAG and Kubernetes SRE Copilot implementation originally developed in:
 
-**Original Repository:** [Kubernetes Advanced RAG — Atharv](https://github.com/WAtharv/Kubernetes-Advanced-rag-)
+**Original Repository:** [Kubernetes Advanced RAG — Atharv](https://github.com/WAtharv/Advanced-Rag)
 
 The original repository established the core RAG foundation, including document ingestion, hybrid retrieval, knowledge-base integration, and Text2SQL capabilities.
 
